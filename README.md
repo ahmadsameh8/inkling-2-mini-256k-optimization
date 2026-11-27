@@ -23,7 +23,7 @@ I was aiming for 50 tok/s at 256K and did not reach it. The measured ceiling of 
 
 ## What the patches do
 
-All four are runtime monkey-patches in [`patches/`](patches/); oMLX's source is never modified.
+All five are runtime monkey-patches in [`patches/`](patches/); oMLX's source is never modified.
 
 | Patch | Effect |
 |---|---|
@@ -31,6 +31,7 @@ All four are runtime monkey-patches in [`patches/`](patches/); oMLX's source is 
 | `install_dspark.py` | Runs the bundled DSpark drafter in fp16 and computes its LM head only on the rows that can be proposed. Changes speed, never output. |
 | `install_copy.py` | Lets oMLX's context-copy drafts fire at MTP depth 1 (up to 7 tokens). Every draft is still verified. |
 | `install_fx.py` | NVFP4 expert kernel. Off by default, enabled with `--fast`. |
+| `install_wipe.py` | Deletes oMLX's SSD prefix cache whenever the model unloads, and at server start and exit. On by default, `--keep-cache` turns it off. |
 
 ## Requirements
 
@@ -76,7 +77,7 @@ OpenCode talks to oMLX through its OpenAI-compatible endpoint. Add this provider
           "name": "Inkling 2 Mini oQ4e MTP (256K)",
           "reasoning": true,
           "tool_call": true,
-          "limit": { "context": 262144, "output": 16384 }
+          "limit": { "context": 262144, "output": 32768 }
         }
       }
     }
@@ -115,11 +116,20 @@ Notes:
 
 Paths can be overridden with `INKLING_PYTHON`, `INKLING_MODELS` and `INKLING_HOME`. Each patch also has an environment switch: `OMLX_Q8_ATTN=0`, `OMLX_FX_EXPERTS=1`, `OMLX_DSPARK_FP16=0`, `OMLX_DSPARK_TRIM=0`, `OMLX_KV_STEP=256`, `OMLX_COPY_D1=0`.
 
+### Disk cache
+
+oMLX stores KV blocks of long prompts on disk (`home/cache`) so later turns skip re-prefill. At 256K that grows to tens of GB, so by default this repo **deletes the cache whenever the model unloads** (idle timeout, manual unload) and when the server starts or exits. While the model is loaded the cache is kept, so turns inside one session stay fast.
+
+The cost: after an unload, the next long prompt is prefilled from scratch (about 30 minutes at 256K on an M1 Max). If you would rather keep the cache and pay with disk, run `python serve.py --keep-cache`. The patch only ever empties a directory named `cache`; the directory itself is kept.
+
+### Output length
+
+`--max-tokens` (default 32768) is only the server's default when a client sends no limit. OpenCode sends its own `limit.output` from the config above, which takes precedence, so raise both together if you want longer answers. The hard limit is that prompt plus output must fit in the 262,144-token window. At ~27 tok/s, 32K tokens of output is about 20 minutes.
+
 ### Tips
 
 - Memory-hungry? Unload the model after idle time with oMLX's `idle_timeout_seconds` setting in `home/settings.json` (600 reloads in about 6-9 seconds).
 - If you run other GPU-heavy apps at the same time, raising the Metal wired limit can help: `sudo sysctl iogpu.wired_limit_mb=60293`. This is optional and its effect on speed was not measured.
-- `home/` holds oMLX's SSD prefix cache and can grow large. Delete it to reclaim disk, at the cost of re-prefilling long contexts.
 
 ## Repository layout
 

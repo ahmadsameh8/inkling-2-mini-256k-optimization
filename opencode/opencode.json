@@ -14,7 +14,7 @@
           "name": "Inkling 2 Mini oQ4e MTP (256K)",
           "reasoning": true,
           "tool_call": true,
-          "limit": { "context": 262144, "output": 16384 }
+          "limit": { "context": 262144, "output": 32768 }
         }
       }
     }
