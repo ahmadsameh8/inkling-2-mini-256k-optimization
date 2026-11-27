@@ -1,0 +1,23 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "inkling": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Inkling 2 Mini 256K (local, patched oMLX)",
+      "options": {
+        "baseURL": "http://127.0.0.1:8001/v1",
+        "timeout": false,
+        "chunkTimeout": 1800000
+      },
+      "models": {
+        "Inkling-2-Mini-oQ4e-mtp": {
+          "name": "Inkling 2 Mini oQ4e MTP (256K)",
+          "reasoning": true,
+          "tool_call": true,
+          "limit": { "context": 262144, "output": 16384 }
+        }
+      }
+    }
+  },
+  "model": "inkling/Inkling-2-Mini-oQ4e-mtp"
+}
